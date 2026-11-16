@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The clock stopped at 1942 · what the Stanford Theatre has shown since 1997</title>
+<meta name="description" content="A scrolling story from the Stanford Theatre's own program pages: for almost thirty years the films it shows have been made, on median, around 1942. The calendar moves; the programme does not.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="plot" aria-hidden="true"><div id="axes"></div></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p id="err" role="alert"></p>
+<main>
+
+<section class="step" data-kind="decades"><div>
+  <p class="kicker">Stanford Theatre · a story</p>
+  <h1>The clock stopped at 1942</h1>
+  <p>Since <b data-fact="from"></b>, the Stanford Theatre in Palo Alto has shown
+  <b data-fact="n"></b> different films. Each dot here is one, stacked by the decade it was
+  made.</p>
+  <p><b data-fact="gold"></b> of them were made between <b data-fact="goldfrom"></b> and
+  <b data-fact="goldto"></b>. The median film is from <b data-fact="median"></b>, and only
+  <b data-fact="since1970"></b> were made in 1970 or later.</p>
+  <p class="small">Scroll ↓</p>
+</div></section>
+
+<section class="step" data-kind="scatter"><div>
+  <p class="kicker">Chapter 1 · Standing still</p>
+  <h2>The films get older. The programme does not move.</h2>
+  <p>Now put each film at the year the theatre first showed it, and the year it was made.
+  The line is the median year made of everything shown in a year.</p>
+  <p>In <b data-fact="firsty"></b> that median was <b data-fact="firstm"></b>: the films were
+  <b data-fact="firstage"></b> old. In <b data-fact="lasty"></b> it is <b data-fact="lastm"></b>,
+  and they are <b data-fact="lastage"></b> old. Had the theatre kept its films the same age, the
+  line would have climbed the dashed diagonal. Over <b data-fact="span"></b>, it moved
+  <span class="w hold"><b data-fact="drift"></b></span>.</p>
+  <p class="small">A least-squares line through the <b data-fact="years"></b> yearly medians
+  (years with at least <b data-fact="min"></b> dated films); a 95% bootstrap interval from
+  <b data-fact="boot"></b> resamples puts the whole span's drift between
+  <b data-fact="driftci"></b>.</p>
+</div></section>
+
+<section class="step" data-kind="late"><div>
+  <p class="kicker">Chapter 2 · Is it only the reruns?</p>
+  <h2>Even the new arrivals are old</h2>
+  <p>A theatre that kept bringing back <i>Casablanca</i> would look frozen even if every film it
+  added were newer. So take only debuts: the films shown for the first time.</p>
+  <p>In gold, the <b data-fact="laten"></b> films the theatre first showed in
+  <b data-fact="latefrom"></b> or later. Their median year made is <b data-fact="latem"></b>.
+  Over debuts alone, the yearly median moved <b data-fact="debutdrift"></b> across the whole
+  span: if anything the newcomers are older, not newer.</p>
+  <p class="small">Years with at least <b data-fact="mindebut"></b> debuts; 95% bootstrap
+  interval <b data-fact="debutci"></b>. Fewer debuts a year make this the noisier line, but
+  neither interval comes near the <b data-fact="span"></b> a theatre keeping pace would move.</p>
+</div></section>
+
+<section class="step" data-kind="debuts"><div>
+  <p class="kicker">Chapter 3 · The shelf</p>
+  <h2>Fewer and fewer films it has not shown</h2>
+  <p>Stack the films instead by the year each was first shown. From
+  <b data-fact="newearlyyears"></b>, <b data-fact="newearly"></b> of the films the theatre
+  showed in a year were new to it. From <b data-fact="newlateyears"></b>, <b data-fact="newlate"></b>.</p>
+  <p>The window it draws from has stayed the same size while the theatre has worked through it.
+  What is left is mostly what it has shown before.</p>
+  <p class="small">The calendars list no program in <b data-fact="gap"></b>.</p>
+</div></section>
+
+<section class="step" data-kind="runs"><div>
+  <p class="kicker">Chapter 4 · The favourites</p>
+  <h2><i>Casablanca</i>, again</h2>
+  <p>Stacked by how many runs each has had: <b data-fact="once"></b> films,
+  <b data-fact="onceshare"></b>, have played one run only.</p>
+  <p>At the other end, <i><b data-fact="topt:0"></b></i> (<b data-fact="topy:0"></b>) has had
+  <b data-fact="topruns:0"></b> runs, in <b data-fact="topyears:0"></b> different years.
+  Then <i><b data-fact="topt:1"></b></i>, <b data-fact="topruns:1"></b>; <i><b data-fact="topt:2"></b></i>,
+  <b data-fact="topruns:2"></b>; <i><b data-fact="topt:3"></b></i> and
+  <i><b data-fact="topt:4"></b></i>, <b data-fact="topruns:4"></b> each.</p>
+</div></section>
+
+<section class="step" data-kind="decades"><div>
+  <p class="kicker">Coda · Look one up</p>
+  <h2>Every one of them</h2>
+  <p>The <a href="../">Stanford Theatre archive</a> lists every film here: every year and
+  program it played in, what is on now and next, and what played this week in years past.</p>
+  <p class="small">From the theatre's own program pages (<a href="https://stanfordtheatre.org/calendars/index.html">stanfordtheatre.org/calendars</a>),
+  <b data-fact="programs"></b> programs from <b data-fact="from"></b> to <b data-fact="to"></b>,
+  <b data-fact="runs"></b> runs in all. A run is one dated entry in a program. A film's year is
+  from its IMDb link or the program page; <b data-fact="undated"></b> films have none and are
+  counted but left out of every year figure and chart. The most recently made film it has shown
+  is <i><b data-fact="newest"></b></i>, from <b data-fact="newesty"></b>.</p>
+</div></section>
+
+</main>
+<script type="module" src="story.js"></script>
+</body>
+</html>
