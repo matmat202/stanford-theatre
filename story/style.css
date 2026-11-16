@@ -46,7 +46,10 @@ body.nogl #err::before { content: 'This page draws its charts with WebGL, which 
   #plot { left: 5vw; right: 5vw; top: 7vh; bottom: 60vh; }
   #axes .unit { display: none; }
   main { width: auto; margin: 0 4vw; }
-  .step { align-items: flex-end; padding-bottom: 6vh; min-height: 100vh; }
+  /* the card starts under the plot and its ticks, rather than rising over them: at 390px a
+   * bottom-aligned card hid the scatter's x ticks */
+  #plot { bottom: 62vh; }
+  .step { align-items: flex-start; padding-top: 47vh; padding-bottom: 6vh; min-height: 100vh; }
   #axes .tick { font-size: 9px; }
   #axes .val { font-size: 10px; }
   #axes .ytick, #axes .key { font-size: 9px; }
