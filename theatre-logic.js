@@ -107,6 +107,13 @@ export function lastDayOnFile(programs) {
   return last;
 }
 
+// "30 of 100", or "" when the list is whole. A capped list that says nothing is a page
+// quietly answering a different question: on 2026-12-08 the "this week in years past"
+// heading promised Dec 8 +- 3 days and showed 30 of the 100 runs in that window.
+export function capNote(total, shown) {
+  return total > shown ? `${shown} of ${total}` : "";
+}
+
 // Today's date on the theatre's clock (Palo Alto), not the viewer's.
 export function theatreToday(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

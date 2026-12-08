@@ -1,4 +1,4 @@
-import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile } from "./theatre-logic.js";
+import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote } from "./theatre-logic.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -41,6 +41,12 @@ function groupRuns(runs) {
   return out;
 }
 
+// A list the page has cut says so, with both numbers and what the order means.
+function capped(rows, limit, what) {
+  const note = capNote(rows.length, Math.min(limit, rows.length));
+  return note ? `<p class="meta">Showing ${note} ${what}.</p>` : "";
+}
+
 function runList(rows, withYear) {
   return `<ul class="list">${rows.map(r => `<li><span class="n">${r.started ? (r.end ? "until " + fmt(r.end, false) : "since " + fmt(r.date, false)) : span(r.date, r.end, withYear)}</span> &nbsp;${pickBtn(r.film)}
     <div class="meta">${esc(r.program.name)}</div></li>`).join("")}</ul>`;
@@ -53,12 +59,15 @@ function render() {
   $("sub").textContent = `Every film the classic-film house at 221 University Ave, Palo Alto has shown since ${A.programs.reduce((m, p) => p.from < m ? p.from : m, "9999").slice(0, 4)}: ${films.length.toLocaleString()} films over ${runs.toLocaleString()} runs, from its own ${A.programs.length} program pages.`;
 
   const next = upcoming(films, A.programs, today, 4);
-  $("next").innerHTML = next.length ? runList(next.slice(0, 12), true)
+  $("next").innerHTML = next.length
+    ? runList(next.slice(0, 12), true) + capped(next, 12, "soonest first")
     : `<span class="empty">Nothing announced after today yet — <a href="https://stanfordtheatre.org/">see the theatre's page</a>.</span>`;
 
   const past = thisWeekInPast(films, A.programs, today, 3);
   $("past-h").textContent = `This week (${fmt(today, false)} ± 3 days) in years past`;
-  $("past").innerHTML = past.length ? runList(past.slice(0, 30), true) : `<span class="empty">Nothing on file for this week.</span>`;
+  $("past").innerHTML = past.length
+    ? runList(past.slice(0, 30), true) + capped(past, 30, "most recent first")
+    : `<span class="empty">Nothing on file for this week.</span>`;
 
   $("most").innerHTML = `<ul class="list">${mostShown(films, 25).map(f =>
     `<li><span class="n">${yearsShown(f)} yrs</span> &nbsp;${pickBtn(f)} <span class="meta">· ${f.s.length} runs</span></li>`).join("")}</ul>`;

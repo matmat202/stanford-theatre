@@ -1,6 +1,6 @@
 // node site/theatre-logic.test.mjs  — pure-logic checks; three-element fixtures in the wrong
 // order, since a two-element sort compares one pair and hides comparator bugs.
-import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile } from "./theatre-logic.js";
+import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote } from "./theatre-logic.js";
 import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
@@ -128,6 +128,12 @@ eq("lastDayOnFile falls back to `from` when a program printed no end, either ord
   [lastDayOnFile(PF), lastDayOnFile(PF.slice().reverse())], ["2027-02-14", "2027-02-14"]);
 eq("lastDayOnFile: no programs, and none with a date", [lastDayOnFile([]), lastDayOnFile([{ i: 0 }])], ["", ""]);
 
+// capNote at its boundary, not at round values: the note must appear the moment ONE row
+// is cut and not a row before. total === shown is the case a `>=` would get wrong.
+eq("capNote: silent until a row is actually cut",
+  [capNote(29, 30), capNote(30, 30), capNote(31, 30)], ["", "", "30 of 31"]);
+eq("capNote: degenerate lists", [capNote(0, 30), capNote(0, 0), capNote(1, 0)], ["", "", "0 of 1"]);
+
 // the shipped data: shape and a fact read off the theatre's site (Poppins/Wizard run, Nov 5 2026)
 const A = JSON.parse(readFileSync(new URL("./data/archive.json", import.meta.url)));
 eq("data: every run points at a program", A.films.every(f => f.s.every(([d, i]) => /^\d{4}-\d\d-\d\d$/.test(d) && A.programs.some(p => p.i === i))), true);
@@ -136,6 +142,21 @@ eq("data: films with no runs", A.films.filter(f => !f.s.length).length, 0);
 // If the parser ever stops printing run ends, the card silently reverts to first days only
 // and nothing else notices. 3,636 of 4,959 runs carried one on 2026-12-08; the archive only
 // grows, so a floor well under that cannot expire.
+// The 30-row cap does NOT always bind: swept over all 366 day-of-year windows the count
+// runs from 17 (2 Jan) up, so a gate that pinned "30 of N" would be green today and red
+// in early January. The render gate asserts the note appears IFF the list is at the cap.
+eq("data: the +-3 day window is over 30 runs on some days and under it on others", (() => {
+  const doy = (md) => { const [m, d] = md.split("-").map(Number);
+    return Math.round((Date.UTC(2000, m - 1, d) - Date.UTC(2000, 0, 1)) / 864e5) + 1; };
+  const runs = A.films.flatMap(f => f.s.map(s => [s[0].slice(0, 4), doy(s[0].slice(5))]));
+  let lo = 1e9, hi = 0;
+  for (let day = 1; day <= 366; day++) {
+    const n = runs.filter(([y, t]) => y < "2026"
+      && Math.min(Math.abs(t - day), 366 - Math.abs(t - day)) <= 3).length;
+    lo = Math.min(lo, n); hi = Math.max(hi, n);
+  }
+  return [lo < 30, hi > 30];
+})(), [true, true]);
 eq("data: runs still carry their last day", A.films.reduce((n, f) => n + f.s.filter(s => s.length > 2).length, 0) > 3000, true);
 eq("data: lastDayOnFile is a real date at or after the latest run",
   /^\d{4}-\d\d-\d\d$/.test(lastDayOnFile(A.programs))
