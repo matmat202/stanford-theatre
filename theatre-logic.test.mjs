@@ -1,6 +1,6 @@
 // node site/theatre-logic.test.mjs  — pure-logic checks; three-element fixtures in the wrong
 // order, since a two-element sort compares one pair and hides comparator bugs.
-import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl } from "./theatre-logic.js";
+import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile } from "./theatre-logic.js";
 import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
@@ -111,11 +111,35 @@ const M2 = [{ t: "One", s: [["2001-01-01", 0], ["2001-02-01", 0], ["2001-03-01",
 eq("mostShown: distinct years outrank raw runs, in any input order",
   [M2, M2.slice().reverse(), [M2[1], M2[0], M2[2]]].map(x => mostShown(x).map(f => f.t)), [["Three", "Two", "One"], ["Three", "Two", "One"], ["Three", "Two", "One"]]);
 
+// byYear must carry the run's last day: 73% of shipped runs have one and the card dropped
+// every one of them. A run with no end stays null, not undefined and not its own first day.
+const RUNEND = { t: "Ends", s: [["2004-03-01", 0, "2004-03-04"], ["2004-06-01", 1], ["2003-12-30", 2, "2004-01-02"]] };
+eq("byYear carries each run's last day, null when the theatre printed none",
+  byYear(RUNEND, P).map(y => [y.year, y.runs.map(r => [r.date, r.end])]),
+  [[2004, [["2004-03-01", "2004-03-04"], ["2004-06-01", null]]], [2003, [["2003-12-30", "2004-01-02"]]]]);
+
+// lastDayOnFile: three programs in the wrong order, and the max reached only through a
+// program with no `to` -- both input orders, so a per-side default cannot pass.
+const PT = [{ i: 0, from: "2026-01-01", to: "2026-03-01" }, { i: 1, from: "2026-09-01", to: "2026-12-24" }, { i: 2, from: "2026-05-01", to: "2026-06-30" }];
+eq("lastDayOnFile takes the latest `to`, in any input order",
+  [lastDayOnFile(PT), lastDayOnFile(PT.slice().reverse())], ["2026-12-24", "2026-12-24"]);
+const PF = [{ i: 0, from: "2026-01-01", to: "2026-03-01" }, { i: 1, from: "2027-02-14" }, { i: 2, from: "2026-05-01", to: "2026-06-30" }];
+eq("lastDayOnFile falls back to `from` when a program printed no end, either order",
+  [lastDayOnFile(PF), lastDayOnFile(PF.slice().reverse())], ["2027-02-14", "2027-02-14"]);
+eq("lastDayOnFile: no programs, and none with a date", [lastDayOnFile([]), lastDayOnFile([{ i: 0 }])], ["", ""]);
+
 // the shipped data: shape and a fact read off the theatre's site (Poppins/Wizard run, Nov 5 2026)
 const A = JSON.parse(readFileSync(new URL("./data/archive.json", import.meta.url)));
 eq("data: every run points at a program", A.films.every(f => f.s.every(([d, i]) => /^\d{4}-\d\d-\d\d$/.test(d) && A.programs.some(p => p.i === i))), true);
 eq("data: Mary Poppins runs from Nov 5 2026", A.films.some(f => f.imdb === "tt0058331" && f.s.some(([d]) => d === "2026-11-05")), true);
 eq("data: films with no runs", A.films.filter(f => !f.s.length).length, 0);
+// If the parser ever stops printing run ends, the card silently reverts to first days only
+// and nothing else notices. 3,636 of 4,959 runs carried one on 2026-12-08; the archive only
+// grows, so a floor well under that cannot expire.
+eq("data: runs still carry their last day", A.films.reduce((n, f) => n + f.s.filter(s => s.length > 2).length, 0) > 3000, true);
+eq("data: lastDayOnFile is a real date at or after the latest run",
+  /^\d{4}-\d\d-\d\d$/.test(lastDayOnFile(A.programs))
+  && lastDayOnFile(A.programs) >= A.films.reduce((m, f) => f.s.reduce((k, s) => (s[2] || s[0]) > k ? (s[2] || s[0]) : k, m), ""), true);
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -35,13 +35,15 @@ export function search(films, q, limit = 20) {
   return out.slice(0, limit).map(r => r[3]);
 }
 
-// Runs grouped by calendar year, newest first: [{year, runs:[{date, program}]}]
+// Runs grouped by calendar year, newest first: [{year, runs:[{date, end, program}]}]
+// `end` is the run's last day when the theatre printed one (3,636 of 4,959 runs on
+// 2026-12-08), else null -- the card showed only first days while the data held both.
 export function byYear(film, programs) {
   const m = new Map();
-  for (const [date, pi] of film.s) {
+  for (const [date, pi, end] of film.s) {
     const y = date.slice(0, 4);
     if (!m.has(y)) m.set(y, []);
-    m.get(y).push({ date, program: programs.find(p => p.i === pi) });
+    m.get(y).push({ date, end: end || null, program: programs.find(p => p.i === pi) });
   }
   return [...m.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .map(([year, runs]) => ({ year: +year, runs: runs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) }));
@@ -91,6 +93,18 @@ export function upcoming(films, programs, today, lookback = 0) {
     if (end ? end >= today : date >= from)
       out.push({ date, end: end || null, film: f, program: programs.find(p => p.i === pi), started: date < today });
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.film.t < b.film.t ? -1 : a.film.t > b.film.t ? 1 : 0));
+}
+
+// The last day any program on file runs to, "" for none. The page claims "nothing
+// announced after today" whenever `upcoming` is empty, and that claim is only honest
+// next to the date the archive actually stops at.
+export function lastDayOnFile(programs) {
+  let last = "";
+  for (const p of programs) {
+    const d = p.to || p.from || "";
+    if (d > last) last = d;
+  }
+  return last;
 }
 
 // Today's date on the theatre's clock (Palo Alto), not the viewer's.

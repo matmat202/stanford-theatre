@@ -1,4 +1,4 @@
-import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl } from "./theatre-logic.js";
+import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile } from "./theatre-logic.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -21,22 +21,22 @@ function showFilm(f) {
   $("film").innerHTML = `<div class="card film">
     <h3>${label(f)}</h3>
     <div class="meta">${f.s.length} run${f.s.length === 1 ? "" : "s"} in ${n} year${n === 1 ? "" : "s"},
-      first ${fmt(f.s[0][0])}, latest ${fmt(f.s[f.s.length - 1][0])}
+      first ${span(f.s[0][0], f.s[0][2] || null)}, latest ${span(f.s[f.s.length - 1][0], f.s[f.s.length - 1][2] || null)}
       ${f.imdb ? ` · <a href="https://www.imdb.com/title/${esc(f.imdb)}/">IMDb</a>` : ""}</div>
     <div class="yr">${years.map(y => `<b>${y.year}</b><span>${groupRuns(y.runs).map(g =>
-      `${g.dates.map(d => fmt(d, false)).join(", ")} <a class="meta" href="${programUrl(g.program)}">${esc(g.program.name)}</a>`).join("<br>")}</span>`).join("")}</div>
+      `${g.runs.map(r => span(r.date, r.end, false)).join(", ")} <a class="meta" href="${programUrl(g.program)}">${esc(g.program.name)}</a>`).join("<br>")}</span>`).join("")}</div>
   </div>`;
   history.replaceState(null, "", "#" + encodeURIComponent(f.id));
   say(`Showing ${f.t}${f.y ? ` (${f.y})` : ""}: ${f.s.length} run${f.s.length === 1 ? "" : "s"} in ${n} year${n === 1 ? "" : "s"}.`);
 }
 
-// consecutive runs from the same program -> one line: "Jan 17, Jan 18, Jan 20 Film Noir"
+// consecutive runs from the same program -> one line: "Jan 17–19, Jan 20 Film Noir"
 function groupRuns(runs) {
   const out = [];
   for (const r of runs) {
     const last = out[out.length - 1];
-    if (last && last.program === r.program) last.dates.push(r.date);
-    else out.push({ program: r.program, dates: [r.date] });
+    if (last && last.program === r.program) last.runs.push(r);
+    else out.push({ program: r.program, runs: [r] });
   }
   return out;
 }
@@ -62,7 +62,8 @@ function render() {
 
   $("most").innerHTML = `<ul class="list">${mostShown(films, 25).map(f =>
     `<li><span class="n">${yearsShown(f)} yrs</span> &nbsp;${pickBtn(f)} <span class="meta">· ${f.s.length} runs</span></li>`).join("")}</ul>`;
-  $("stamp").textContent = A.built ? `Data read ${A.built}.` : "";
+  const lastDay = lastDayOnFile(A.programs);
+  $("stamp").textContent = lastDay ? `Programmes on file run to ${fmt(lastDay)}.` : "";
 }
 
 function onSearch() {
