@@ -19,6 +19,14 @@ const F = [
 ];
 
 eq("norm strips accents and punctuation", norm("Café  Society!"), "cafe society");
+// Each of norm's four replaces is global, and the one test above cannot tell: its input has
+// a single accent, no ampersand and one punctuation run, so dropping any /g leaves the output
+// unchanged. One input per flag, each with a SECOND occurrence the non-global form would miss.
+eq("norm strips every accent, not just the first", norm("Léon Pérez"), "leon perez");
+eq("norm expands every ampersand", norm("Fire & Water & Air"), "fire and water and air");
+eq("norm blanks every punctuation run and collapses every gap", norm("Dr. No: Part Two"), "dr no part two");
+// The article strip is anchored: "the" inside a title is a word the search can match on.
+eq("search: an article mid-title is kept", search(F, "the").map(f => f.id), ["t3"]);
 eq("search: exact beats prefix beats words", search(F, "lady").map(f => f.id), ["t3", "t1"]);
 eq("search ignores a leading article", search(F, "the lady eve").map(f => f.id), ["t1"]);
 eq("search: accent-insensitive", search(F, "cafe").map(f => f.id), ["t4"]);
