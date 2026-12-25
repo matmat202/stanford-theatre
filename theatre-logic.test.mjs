@@ -50,6 +50,19 @@ eq("upcoming: a run is on through its end day", upcoming(R, P, "2026-11-08", 0).
 eq("upcoming: an ended run is gone even inside the lookback", upcoming(R, P, "2026-11-02", 4).map(r => r.date),
   ["2026-10-20", "2026-11-05", "2026-11-06"]);
 eq("upcoming: the end is passed through", upcoming(R, P, "2026-11-09", 0).map(r => r.end), ["2026-11-30"]);
+// THE 2026-12-25 BUG, as a pair: two showings on the SAME day under the SAME lookback, one
+// whose end is on file (a one-day run ends the day it starts) and one whose end is genuinely
+// unknown. Before the split both were end-less and both were hedged, so the page put a film
+// the calendar marked "December 24 only" under "Now and next" on the 25th. A fixture with
+// only one of them cannot tell the fix from deleting the lookback outright.
+const D = [{ id: "d1", t: "Known end", s: [["2026-12-24", 0, "2026-12-24"]] },
+  { id: "d2", t: "No end on file", s: [["2026-12-24", 0]] }];
+eq("upcoming: a one-day run is on, on its own day", upcoming(D, P, "2026-12-24", 4).map(r => [r.film.id, r.started]),
+  [["d1", false], ["d2", false]]);
+eq("upcoming: a one-day run is GONE the next day, lookback or not  [the bug]",
+  upcoming(D, P, "2026-12-25", 4).map(r => [r.film.id, r.started]), [["d2", true]]);
+eq("upcoming: ...and the lookback is what keeps the unknown one  [CONTROL]",
+  upcoming(D, P, "2026-12-25", 0).length, 0);
 // 2026-11-02 05:30Z is still Nov 1 in Palo Alto (PST, UTC-8)
 eq("theatreToday is Palo Alto's date", theatreToday(new Date("2026-11-02T05:30:00Z")), "2026-11-01");
 eq("theatreToday after Palo Alto midnight", theatreToday(new Date("2026-11-02T08:30:00Z")), "2026-11-02");

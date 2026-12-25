@@ -1,5 +1,7 @@
 // Pure functions over archive.json, shared by app.js and theatre-logic.test.mjs.
-// archive: {programs:[{i,file,name,from,to}], films:[{id,t,y,imdb,s:[[date,programIndex]]}]}
+// archive: {programs:[{i,file,name,from,to}], films:[{id,t,y,imdb,s:[[date,programIndex,end?]]}]}
+// A showing's `end` is absent ONLY when the page left it unreadable; a one-day run carries
+// its own start day as its end, so "no end" never means "one day". See parse.py range_end.
 // Every sort returns 0 on a full tie, so ties (28 same-title remakes, 37 films shown twice on
 // one date) keep archive order -- a stable sort's guarantee -- instead of whatever an
 // inconsistent comparator makes of them.
@@ -36,8 +38,9 @@ export function search(films, q, limit = 20) {
 }
 
 // Runs grouped by calendar year, newest first: [{year, runs:[{date, end, program}]}]
-// `end` is the run's last day when the theatre printed one (3,636 of 4,959 runs on
-// 2026-12-08), else null -- the card showed only first days while the data held both.
+// `end` is the run's last day -- known for 4,957 of 4,959 runs on 2026-12-25, since a
+// one-day run ends the day it starts -- and null only where the page printed a range this
+// parser could not read (2 runs). The card showed only first days while the data held both.
 export function byYear(film, programs) {
   const m = new Map();
   for (const [date, pi, end] of film.s) {
@@ -83,9 +86,16 @@ export function thisWeekInPast(films, programs, today, days = 3) {
 }
 
 // Runs still on today or later: [{date, end, film, program, started}], soonest first;
-// `started` marks a run that began before today. A showing is [start, program, end?]; one
-// with no end on file (a single day, or a page that never printed one) is taken to last
-// `lookback` days, since a Thursday-Sunday run that began on Thursday is still on.
+// `started` marks a run that began before today. A showing is [start, program, end?].
+//
+// THE LOOKBACK IS FOR AN UNKNOWN END, NOT A SHORT ONE. A run whose end is on file lasts
+// exactly to that end, lookback or no lookback -- and since 2026-12-25 that includes every
+// one-day screening, whose end parse.py reads back as its own start day. `lookback` applies
+// only to a showing whose end is GENUINELY unknown (a range the parser could not read), on
+// the reasoning that a Thursday-Sunday run that began on Thursday is probably still on.
+// Before that split, an end-less showing meant either thing, so this hedged all 816 of them
+// and on 2026-12-25 put "It's a Wonderful Life" under "Now and next" on the day after the
+// calendar's "December 24 only". A guess belongs where the evidence is missing, nowhere else.
 export function upcoming(films, programs, today, lookback = 0) {
   const from = new Date(Date.parse(today + "T00:00:00Z") - lookback * 864e5).toISOString().slice(0, 10);
   const out = [];
