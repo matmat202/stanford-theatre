@@ -132,3 +132,28 @@ export function theatreToday(now = new Date()) {
 export function programUrl(p) {
   return "https://stanfordtheatre.org/calendars/" + encodeURIComponent(decodeURIComponent(p.file));
 }
+
+// Past the last programme on file, "Now and next" goes empty for a reason the visitor
+// cannot see: the archive stops here, the theatre has not necessarily stopped. Returns
+// the last day on file to name, or null while the data still covers the day asked about.
+//
+// This is what `data/archive.json`'s `on_lapse` declaration names, so bin/horizon stops
+// claiming "the live page is wrong" over a page that says so itself. That claim is
+// CHECKED (data-horizon's HonestLapse): it must be truthy the day after the last good
+// day, falsy on the expiry and a week inside it, and a served page must really call it.
+//
+// `day` is a Date from that probe but the page's own day is already a "YYYY-MM-DD"
+// string on the THEATRE's clock, and both are accepted on purpose. Converting the page's
+// day to a Date, or this Date through America/Los_Angeles, would move the boundary by a
+// timezone on any box that is not in Palo Alto -- this one is UTC-6 -- and the boundary
+// is the entire question. A Date is therefore read with LOCAL fields, matching the
+// local-midnight Date the probe constructs, never toISOString().
+export function lapsed(data, day) {
+  const end = lastDayOnFile((data && data.programs) || []);
+  if (!end) return null;
+  const pad = n => String(n).padStart(2, "0");
+  const key = typeof day === "string"
+    ? day
+    : `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return key > end ? end : null;
+}

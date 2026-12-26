@@ -1,6 +1,6 @@
 // node site/theatre-logic.test.mjs  — pure-logic checks; three-element fixtures in the wrong
 // order, since a two-element sort compares one pair and hides comparator bugs.
-import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote } from "./theatre-logic.js";
+import { norm, search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote, lapsed } from "./theatre-logic.js";
 import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
@@ -182,6 +182,53 @@ eq("data: runs still carry their last day", A.films.reduce((n, f) => n + f.s.fil
 eq("data: lastDayOnFile is a real date at or after the latest run",
   /^\d{4}-\d\d-\d\d$/.test(lastDayOnFile(A.programs))
   && lastDayOnFile(A.programs) >= A.films.reduce((m, f) => f.s.reduce((k, s) => (s[2] || s[0]) > k ? (s[2] || s[0]) : k, m), ""), true);
+
+// --- lapsed(): the on_lapse claim archive.json files with bin/horizon ------------------
+// Three legs, because horizon's HonestLapse judges exactly these and each alone is
+// passable by something broken: it must fire the day AFTER the last good day, stay
+// silent ON the expiry and a week inside it (a predicate that says yes to everything
+// would exempt the file for its whole life), and a served page must really call it.
+const LP = { programs: [{ i: 0, from: "2026-12-01", to: "2026-12-24" },
+                        { i: 1, from: "2026-11-05", to: "2026-11-09" }] };
+eq("lapsed fires the day after the last programme on file", lapsed(LP, new Date(2026, 11, 25)), "2026-12-24");
+eq("lapsed is silent ON the last day on file", lapsed(LP, new Date(2026, 11, 24)), null);
+eq("lapsed is silent a week inside coverage", lapsed(LP, new Date(2026, 11, 17)), null);
+eq("lapsed is silent far inside coverage", lapsed(LP, new Date(2026, 11, 2)), null);
+// The end is the MAX over programmes, not the last row: the fixture's later programme is
+// listed first on purpose, so a lapsed() reading programs[programs.length-1].to would
+// take 2026-11-09 and start shouting six weeks early.
+eq("lapsed takes the latest programme, not the last row", lapsed(LP, new Date(2026, 11, 10)), null);
+eq("lapsed says nothing when there are no programmes at all", lapsed({ programs: [] }, new Date(2026, 11, 25)), null);
+eq("lapsed survives a missing/!unloaded archive", [lapsed(null, new Date(2026, 11, 25)), lapsed({}, new Date(2026, 11, 25))], [null, null]);
+// The page hands it the theatre's own day as a string; horizon's probe hands it a
+// local-midnight Date. Both must mean the same calendar day -- reading the Date with
+// toISOString() instead of local fields moves the boundary by a timezone, which is the
+// whole question, and on a UTC+ box would answer the wrong side of it.
+eq("lapsed reads a Date and the page's own day string identically", [
+  lapsed(LP, "2026-12-25") === lapsed(LP, new Date(2026, 11, 25)),
+  lapsed(LP, "2026-12-24") === lapsed(LP, new Date(2026, 11, 24)),
+], [true, true]);
+// A Date is read with LOCAL fields, and the sweep that proves it is INSIDE the suite --
+// measured 2026-12-25: swapping those fields for toISOString() leaves this file 69/69
+// green on this box (UTC-6), on UTC and in Los Angeles, and reds only at UTC+. A gate
+// that needs `TZ=Asia/Tokyo` to fail is a gate nobody runs. So both ends of the day are
+// asserted: at UTC- it is the 23:00 Date that lands on tomorrow in UTC, and at UTC+ the
+// 00:00 one that lands on yesterday, so the mutant dies in every zone except UTC itself,
+// where local and UTC genuinely agree and there is nothing to get wrong.
+eq("lapsed reads the local calendar day at BOTH ends of it, not the UTC one", [
+  lapsed(LP, new Date(2026, 11, 24, 0, 0)), lapsed(LP, new Date(2026, 11, 24, 23, 0)),
+  lapsed(LP, new Date(2026, 11, 25, 0, 0)), lapsed(LP, new Date(2026, 11, 25, 23, 0)),
+], [null, null, "2026-12-24", "2026-12-24"]);
+// Tied to the REAL file, so a rebuild that drops the declaration reds here and not only
+// in data-horizon: the predicate and the thing that names it must stay together.
+eq("data: archive.json declares on_lapse naming this very function",
+  [A.on_lapse && A.on_lapse.module, A.on_lapse && A.on_lapse.fn],
+  ["theatre-logic.js", "lapsed"]);
+eq("data: over the real archive, lapsed is silent on its last day and fires the next", (() => {
+  const end = lastDayOnFile(A.programs);
+  const [y, m, d] = end.split("-").map(Number);
+  return [lapsed(A, end), lapsed(A, new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10))];
+})(), [null, lastDayOnFile(A.programs)]);
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

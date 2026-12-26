@@ -1,4 +1,4 @@
-import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote } from "./theatre-logic.js";
+import { search, byYear, yearsShown, mostShown, thisWeekInPast, upcoming, theatreToday, programUrl, lastDayOnFile, capNote, lapsed } from "./theatre-logic.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -60,9 +60,18 @@ function render() {
   $("sub").textContent = `Every film the classic-film house at 221 University Ave, Palo Alto has shown since ${A.programs.reduce((m, p) => p.from < m ? p.from : m, "9999").slice(0, 4)}: ${films.length.toLocaleString()} films over ${runs.toLocaleString()} runs, from its own ${A.programs.length} program pages.`;
 
   const next = upcoming(films, A.programs, today, 4);
+  // An empty "Now and next" means two different things and the visitor cannot tell them
+  // apart: either the theatre has announced nothing, or OUR DATA STOPS HERE. Only the
+  // second is a reason to go and look at the theatre's own page for a calendar we have
+  // not got. `lapsed` separates them, and this call is also what makes archive.json's
+  // `on_lapse` claim true -- a predicate no served page calls shows nobody anything, and
+  // data-horizon's HonestLapse fails the declaration for exactly that.
+  const ranOut = lapsed(A, today);
   $("next").innerHTML = next.length
     ? runList(next.slice(0, 12), true) + capped(next, 12, "soonest first")
-    : `<span class="empty">Nothing announced after today yet — <a href="https://stanfordtheatre.org/">see the theatre's page</a>.</span>`;
+    : ranOut
+      ? `<span class="empty">The programmes on file run to ${fmt(ranOut)} — the theatre has not posted a newer calendar, or we have not read it yet. <a href="https://stanfordtheatre.org/">See the theatre's page</a>.</span>`
+      : `<span class="empty">Nothing announced after today yet — <a href="https://stanfordtheatre.org/">see the theatre's page</a>.</span>`;
 
   const past = thisWeekInPast(films, A.programs, today, 3);
   $("past-h").textContent = `This week (${fmt(today, false)} ± 3 days) in years past`;
